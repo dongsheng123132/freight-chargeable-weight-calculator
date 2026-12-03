@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>海运/空运计费重与 CBM 计算器 | Freight CBM & Chargeable Weight Calculator</title>
+<meta name="description" content="免费计算海运体积（CBM）、空运体积重与计费重。支持多箱型、厘米/英寸输入、材积重 6000/5000 除数，适合中国到菲律宾等国际专线报价前自测。">
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#1a1a1a;--muted:#666;--line:#e5e7eb;--accent:#1d4ed8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:24px;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px}
+.kpi{background:#eef2ff;border:1px solid #c7d2fe;border-radius:10px;padding:12px}
+.kpi b{display:block;font-size:22px;color:var(--accent)}
+.kpi span{font-size:12px;color:var(--muted)}
+button{padding:9px 14px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font-size:14px}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>海运 / 空运 计费重与 CBM 计算器</h1>
+<p class="sub">Freight CBM &amp; chargeable weight calculator · 多箱型 · 公制/英制 · 材积除数可调</p>
+
+<div class="card">
+  <div class="row">
+    <div><label>单位 Unit</label>
+      <select id="unit"><option value="cm">厘米 cm</option><option value="in">英寸 in</option></select></div>
+    <div><label>计费方式 Mode</label>
+      <select id="mode">
+        <option value="sea">海运（按 CBM）</option>
+        <option value="air6">空运（除 6000）</option>
+        <option value="air5">空运（除 5000）</option>
+      </select></div>
+  </div>
+  <table id="rows">
+    <thead><tr><th>箱型</th><th>长</th><th>宽</th><th>高</th><th>件数</th><th>单件毛重 kg</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="btns">
+    <button onclick="addRow()">+ 添加箱型</button>
+    <button class="primary" onclick="calc()">计算 Compute</button>
+    <button onclick="resetAll()">重置</button>
+  </div>
+  <p class="note">体积重公式：长×宽×高(cm)÷ divisor；计费重取「实际重量」与「体积重」较大者。海运一般按体积 CBM 计费，空运按 kg。</p>
+</div>
+
+<div class="card">
+  <div class="out">
+    <div class="kpi"><b id="cbm">-</b><span>总体积 CBM</span></div>
+    <div class="kpi"><b id="kg">-</b><span>实际总重 kg</span></div>
+    <div class="kpi"><b id="vw">-</b><span>体积重 kg</span></div>
+    <div class="kpi"><b id="cw">-</b><span>计费重 kg</span></div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <div><label>运费单价（元/CBM 或 元/kg）</label><input id="rate" type="number" min="0" step="0.01" value="650"></div>
+    <div><label>最低计费（kg 或 CBM）</label><input id="min" type="number" min="0" step="0.1" value="0"></div>
+  </div>
+  <div class="out" style="margin-top:12px">
+    <div class="kpi"><b id="basis">-</b><span>按此单价计费</span></div>
+    <div class="kpi"><b id="cost">-</b><span>预估运费（不含附加费）</span></div>
+  </div>
+  <p class="note">本工具只做估算，不含报关、清关、派送、燃油与旺季附加费；实际以服务商报价单为准。</p>
+</div>
+
+<p class="note">维护：<a href="https://www.phibong.com" rel="noopener">菲邦国际物流</a>（中国—菲律宾专线 DDP）。数据与公式说明见 README。</p>
+</div>
+<script>
+const DEF=[[60,40,30,1,12]];
+function addRow(v){
+  const tb=document.querySelector('#rows tbody');
+  const tr=document.createElement('tr');
+  const vals=v||['','','','','',''];
+  tr.innerHTML=`<td><input placeholder="纸箱/木箱" style="text-align:left"></td>
+  <td><input type="number" min="0" step="0.1" value="${vals[0]}"></td>
+  <td><input type="number" min="0" step="0.1" value="${vals[1]}"></td>
+  <td><input type="number" min="0" step="0.1" value="${vals[2]}"></td>
+  <td><input type="number" min="0" step="1" value="${vals[3]}"></td>
+  <td><input type="number" min="0" step="0.01" value="${vals[4]}"></td>
+  <td><button onclick="this.closest('tr').remove();calc()">×</button></td>`;
+  tb.appendChild(tr);
+}
+function resetAll(){document.querySelector('#rows tbody').innerHTML='';addRow(DEF[0]);calc();}
+function calc(){
+  const unit=document.getElementById('unit').value;
+  const mode=document.getElementById('mode').value;
+  const div=mode==='air5'?5000:6000;
+  let cbm=0,kg=0;
+  document.querySelectorAll('#rows tbody tr').forEach(tr=>{
+    const n=[...tr.querySelectorAll('input[type=number]')].map(i=>parseFloat(i.value)||0);
+    let [l,w,h,q,gw]=n;
+    if(unit==='in'){l*=2.54;w*=2.54;h*=2.54;}
+    cbm += (l*w*h/1e6)*q;
+    kg += gw*q;
+  });
+  const vw = cbm*1e6/div;
+  const cw = Math.max(kg, vw);
+  const rate=parseFloat(document.getElementById('rate').value)||0;
+  const min=parseFloat(document.getElementById('min').value)||0;
+  const basis = mode==='sea' ? Math.max(cbm,min) : Math.max(cw,min);
+  document.getElementById('cbm').textContent=cbm.toFixed(3);
+  document.getElementById('kg').textContent=kg.toFixed(1);
+  document.getElementById('vw').textContent=vw.toFixed(1);
+  document.getElementById('cw').textContent=cw.toFixed(1);
+  document.getElementById('basis').textContent=(mode==='sea'?basis.toFixed(3)+' CBM':basis.toFixed(1)+' kg');
+  document.getElementById('cost').textContent='¥'+(basis*rate).toFixed(0);
+}
+addRow(DEF[0]);calc();
+</script>
+</body>
+</html>
